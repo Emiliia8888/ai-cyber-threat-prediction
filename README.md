@@ -490,6 +490,29 @@ Detailed methodology, results and limitations:
 
 These experiments demonstrate the importance of cross-dataset validation and threshold selection. They do not establish production readiness.
 
+## Behavioral Analysis and False-Positive Research
+
+In addition to the main threat-detection pipeline and cross-dataset Botnet experiments, the project includes a separate research track focused on false-positive behavior in CIC-IDS2018 Infiltration traffic.
+
+The experiments investigate:
+
+- Behavioral clustering and stability of false-positive traffic.
+- Differences between confidently misclassified benign flows and matched benign controls.
+- The relationship between TCP flag patterns and Flow IAT Min.
+- Incremental predictive information from TCP flags across Infil1 and Infil2 transfer directions.
+- Feature-group ablation, permutation importance, and sensitivity analysis.
+- Flow IAT Min regime classification and residual behavior.
+
+The research combines clustering, statistical association tests, matching procedures, feature ablation, and predictive evaluation.
+
+Key research documents:
+
+- [Behavior Relabeling v2 Research Findings](reports/behavior_relabeling_v2/research_findings.md)
+- [Infiltration False Positives: Caliper Sensitivity Analysis](reports/behavior_relabeling_v2/final_caliper_comparison/research_results_discussion.md)
+- [Research Reports Index](reports/README.md)
+
+These experiments are exploratory and observational. Predictive associations and differences between traffic groups do not establish causality or prove that individual features independently explain false-positive predictions. Results should be interpreted within their specific datasets, sampling procedures, and evaluation settings.
+
 ## Threat Levels
 
 The system supports four threat levels:

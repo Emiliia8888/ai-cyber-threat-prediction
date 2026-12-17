@@ -141,3 +141,86 @@ Important distinctions when interpreting these results:
 The CIC datasets are not included in this repository. Reproducing the experiments requires obtaining the datasets separately and configuring the local data paths expected by the experiment scripts.
 
 See [PROJECT_CASE_STUDY.md](../PROJECT_CASE_STUDY.md) for the main research conclusions and limitations.
+
+
+## 8. Behavioral Analysis and False-Positive Research
+
+The `behavior_relabeling_v2/` directory contains a separate experimental research track focused on behavioral analysis, false positives, and feature relationships in CIC-IDS2018 Infiltration traffic.
+
+The experiments investigate whether false-positive flows exhibit distinguishable behavioral patterns and how timing features, TCP flags, and other traffic characteristics relate to these patterns.
+
+### 8.1 Research Findings
+
+Main research document:
+
+- [Research Findings](behavior_relabeling_v2/research_findings.md)
+
+The document covers three experimental areas:
+
+- **TCP Flag Patterns and Conditional Association:** tests the association between TCP flag patterns and the binary Flow IAT Min regime while controlling for exact forward and backward packet counts.
+- **TCP Flag Incremental Predictive Information:** evaluates the incremental predictive contribution of seven TCP flag-count features across Infil1 → Infil2 and Infil2 → Infil1 transfer directions.
+- **Conditional Group Ablation:** examines how the contribution of TCP flags changes when selected groups of control features are removed.
+
+### 8.2 False-Positive Matching and Control Comparisons
+
+Main report:
+
+- [Infiltration FP vs Matched Benign Controls — Caliper Sensitivity Analysis](behavior_relabeling_v2/final_caliper_comparison/research_results_discussion.md)
+
+This experiment compares confidently misclassified benign flows with matched benign controls in the Infil2 → Infil1 setting.
+
+The analysis investigates:
+
+- One-to-one matching based on packet counts and flow duration.
+- Matching balance under alternative caliper settings.
+- Paired differences in Fwd IAT Min.
+- Bootstrap sensitivity of matched-pair estimates.
+- Stability across sampling seeds and model configurations.
+
+### 8.3 Behavioral Clustering and Flow IAT Min
+
+The `behavior_relabeling_v2/` directory also contains supporting experiments on:
+
+- False-positive clustering and cluster profiles.
+- Cluster stability across seeds and overlap policies.
+- Feature redundancy and duplicate-feature ablation.
+- Flow IAT Min distributions, transformations, thresholds, and correlations.
+- Conditional prediction and residual clustering.
+- Flow IAT Min regime classification.
+- Direction-control experiments.
+- TCP flag distributions and feature-group permutation.
+- Feature ablation and sensitivity analysis.
+
+Important result directories include:
+
+- `fp_cluster_analysis/`
+- `fp_cluster_common_rows/`
+- `fp_cluster_feature_redundancy/`
+- `fp_cluster_flow_iat_conditional_information/`
+- `fp_cluster_flow_iat_direction_control/`
+- `fp_cluster_flow_iat_group_ablation/`
+- `fp_cluster_flow_iat_group_permutation/`
+- `fp_cluster_flow_iat_min_control/`
+- `fp_cluster_flow_iat_regime_classification/`
+- `fp_cluster_flow_iat_residual_clustering/`
+- `fp_cluster_flow_iat_threshold_sensitivity/`
+- `final_caliper_comparison/`
+
+These directories contain CSV metrics, predictions, cluster assignments, statistical tests, and sensitivity results.
+
+### 8.4 Interpretation and Limitations
+
+The behavioral experiments are exploratory and observational.
+
+Important limitations include:
+
+- Sampling seeds are not independent datasets.
+- Repeated source splits may overlap.
+- Matching controls only for selected observed covariates.
+- Feature importance and ablation results depend on the model and feature configuration.
+- Statistical association does not establish causality.
+- Results from Infil1 and Infil2 should not automatically be generalized to other datasets or network environments.
+
+The detailed methodology and experiment-specific limitations are documented in the corresponding research reports.
+
+Not every CSV file represents a final experiment or a validated model configuration.
