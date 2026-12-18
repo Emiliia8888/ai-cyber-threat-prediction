@@ -831,7 +831,9 @@ The project currently provides a working cybersecurity threat detection and pred
 
 This project is an educational cybersecurity ML MVP rather than a production intrusion-detection platform.
 
-The current ML dataset is synthetic. Therefore:
+The primary application ML pipeline currently uses synthetic data. Separate research pipelines have been evaluated on real-world datasets, but these experiments do not yet replace the synthetic dataset in the primary application pipeline.
+
+Therefore:
 
 * benchmark accuracy does not represent real-world detection accuracy
 * model confidence is not necessarily calibrated to real-world probabilities
@@ -860,23 +862,20 @@ A production system would require additional capabilities such as:
 
 ## Future Improvements
 
+Although the project already includes real-world dataset experiments, temporal feature analysis, attack-chain detection, a FastAPI application layer, and automated CI testing, several areas remain open for further development.
+
 Potential future improvements include:
 
-* replacing synthetic data with representative real-world datasets
-* expanding event types and attack scenarios
-* adding independent validation data
-* calibrating prediction probabilities
-* introducing more advanced temporal features
-* experimenting with sequence models
-* improving attack-chain analysis
-* adding model monitoring
-* tracking model performance over time
-* expanding API functionality
-* improving observability and structured logging
-* containerizing the application
-* expanding CI/CD
-* adding deployment automation
-* integrating with real cybersecurity infrastructure
+- expanding independent validation across additional real-world datasets
+- calibrating prediction probabilities
+- experimenting with sequence-based machine learning models
+- introducing continuous model monitoring
+- tracking model performance and data drift over time
+- improving observability and structured logging
+- containerizing the complete application
+- expanding CI/CD capabilities
+- adding automated deployment workflows
+- integrating with real cybersecurity infrastructure
 
 ## Project Status
 
