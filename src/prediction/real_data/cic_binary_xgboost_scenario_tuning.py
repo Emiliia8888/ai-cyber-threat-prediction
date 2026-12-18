@@ -12,6 +12,7 @@ from sklearn.metrics import (
 
 from src.prediction.real_data.cic_clean_scenario_split import (
     load_files,
+    normalize_labels,
     remove_train_overlap,
     convert_to_binary,
 )
@@ -79,13 +80,13 @@ CANDIDATES = [
 
 def load_scenarios():
     print("\nLoading training scenarios...")
-    train_raw = load_files(TRAIN_FILES).drop_duplicates()
+    train_raw = normalize_labels(load_files(TRAIN_FILES)).drop_duplicates().copy()
 
     print("\nLoading validation scenarios...")
-    validation_raw = load_files(VALIDATION_FILES).drop_duplicates()
+    validation_raw = normalize_labels(load_files(VALIDATION_FILES)).drop_duplicates().copy()
 
     print("\nLoading final test scenarios...")
-    test_raw = load_files(TEST_FILES).drop_duplicates()
+    test_raw = normalize_labels(load_files(TEST_FILES)).drop_duplicates().copy()
 
     validation_raw = remove_train_overlap(
         train=train_raw,

@@ -9,7 +9,7 @@ __pycache__/
 *.csv
 
 # Trained ML models
-models/*.joblib
+/models/**/*.joblib
 
 # Generated ML reports and experiment artifacts
 /reports/

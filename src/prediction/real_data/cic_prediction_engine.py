@@ -37,6 +37,16 @@ class CICPredictionEngine:
                 f"Invalid XSS class index: {self._xss_index}"
             )
 
+        xss_class_name = ' '.join(
+            str(self._encoder.classes_[self._xss_index])
+            .replace(chr(160), ' ')
+            .split()
+        ).lower()
+        if 'xss' not in xss_class_name:
+            raise ValueError(
+                'Stored XSS index does not point to an XSS class: '
+                + repr(self._encoder.classes_[self._xss_index])
+            )
         if not 0.0 <= self._xss_threshold <= 1.0:
             raise ValueError(
                 f"Invalid XSS threshold: {self._xss_threshold}"
@@ -110,8 +120,8 @@ class CICPredictionEngine:
             )
 
         dataframe = pd.DataFrame([features])
-        dataframe = add_cic_features(dataframe)
         dataframe = clean_invalid_values(dataframe)
+        dataframe = add_cic_features(dataframe)
 
         processed = self._preprocessor.transform(dataframe)
         probabilities = self._model.predict_proba(processed)[0]

@@ -1,8 +1,9 @@
-
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import (
@@ -39,8 +40,54 @@ EXCLUDED_COLUMNS = {
 }
 
 
+def get_common_numeric_features(paths, protocol):
+    """Get a deterministic common numeric schema from Parquet metadata."""
+
+    schemas = [
+        pq.read_schema(path)
+        for path in paths
+    ]
+
+    if len(schemas) != 2:
+        raise ValueError(
+            "Exactly two Parquet schemas are required to determine "
+            "the common transfer feature set."
+        )
+
+    common_columns = (
+        set(schemas[0].names)
+        .intersection(schemas[1].names)
+    )
+
+    numeric_features = []
+
+    for column in sorted(common_columns):
+        if column in EXCLUDED_COLUMNS:
+            continue
+
+        types = [
+            schema.field(column).type
+            for schema in schemas
+        ]
+
+        if all(
+            pa.types.is_integer(dtype)
+            or pa.types.is_floating(dtype)
+            for dtype in types
+        ):
+            numeric_features.append(column)
+
+    if not numeric_features:
+        raise ValueError(
+            f"No common numeric features found for protocol {protocol}."
+        )
+
+    return numeric_features
+
+
 def safe_divide(a, b):
     """Division that handles zero denominators and invalid values."""
+
     a = np.asarray(a, dtype=float)
     b = np.asarray(b, dtype=float)
 
@@ -174,7 +221,11 @@ def add_engineered_features(X):
         )
 
     # Flow duration versus packet count
-    if {"Flow Duration", "Total Fwd Packets", "Total Backward Packets"}.issubset(X.columns):
+    if {
+        "Flow Duration",
+        "Total Fwd Packets",
+        "Total Backward Packets",
+    }.issubset(X.columns):
         duration = X["Flow Duration"].to_numpy(dtype=float)
         total_packets = (
             X["Total Fwd Packets"].to_numpy(dtype=float)
@@ -190,6 +241,238 @@ def add_engineered_features(X):
 
     return X
 
+
+def load_transfer_scenario(path, features, protocol):
+    """
+    Load a protocol-specific sample using a shared feature schema.
+
+    The feature list must be determined from the source and target
+    Parquet metadata before calling this function.
+    """
+
+    df = pd.read_parquet(path)
+
+    labels = df["Label"].astype(str).str.strip().str.lower()
+
+    protocol_mask = df["Protocol"].eq(protocol)
+    df = df.loc[protocol_mask].copy()
+    labels = labels.loc[df.index]
+
+    df["target"] = labels.map({
+        "benign": 0,
+        "infilteration": 1,
+        "infiltration": 1,
+    })
+
+    df = df.loc[df["target"].notna()].copy()
+    df["target"] = df["target"].astype(int)
+
+    missing_features = [
+        column
+        for column in features
+        if column not in df.columns
+    ]
+
+    if missing_features:
+        raise ValueError(
+            f"{path.name}: missing shared features: {missing_features}"
+        )
+
+    class_groups = [
+        group.sample(
+            n=min(len(group), SAMPLE_PER_CLASS),
+            random_state=RANDOM_STATE,
+        )
+        for _, group in df.groupby("target")
+    ]
+
+    if not class_groups:
+        raise ValueError(
+            f"{path.name}: no labelled rows found for protocol {protocol}."
+        )
+
+    sampled = pd.concat(
+        class_groups,
+        ignore_index=True,
+    )
+
+    X_base = sampled[features].replace(
+        [np.inf, -np.inf],
+        np.nan,
+    )
+
+    X_engineered = add_engineered_features(X_base)
+
+    y = sampled["target"].to_numpy()
+
+    return X_base, X_engineered, y
+
+
+
+def load_transfer_pair(
+    source_path,
+    target_path,
+    features,
+    protocol,
+    random_state=RANDOM_STATE,
+):
+    """
+    Load a source-target pair, remove exact feature-vector overlaps
+    from the source before sampling, and return both sampled datasets.
+
+    Target rows are never removed. A source row is removed if its
+    complete shared numeric feature vector occurs at least once
+    in the target dataset.
+    """
+
+    def load_protocol_rows(path):
+        df = pd.read_parquet(path)
+
+        missing_features = [
+            column for column in features if column not in df.columns
+        ]
+        if missing_features:
+            raise ValueError(
+                f"{path.name}: missing shared features: {missing_features}"
+            )
+
+        labels = df["Label"].astype(str).str.strip().str.lower()
+        protocol_mask = df["Protocol"].eq(protocol)
+
+        df = df.loc[protocol_mask].copy()
+        labels = labels.loc[df.index]
+
+        df["target"] = labels.map({
+            "benign": 0,
+            "infilteration": 1,
+            "infiltration": 1,
+        })
+
+        df = df.loc[df["target"].notna()].copy()
+        df["target"] = df["target"].astype(int)
+
+        present_classes = set(df["target"].unique())
+        if present_classes != {0, 1}:
+            raise ValueError(
+                f"{path.name}: expected both labelled classes for "
+                f"protocol {protocol}, found {sorted(present_classes)}."
+            )
+
+        return df
+
+    source_df = load_protocol_rows(source_path)
+    target_df = load_protocol_rows(target_path)
+
+    # Normalize each shared numeric column to one common dtype
+    # before matching source and target vectors.
+    for column in features:
+        source_values = source_df[column].to_numpy()
+        target_values = target_df[column].to_numpy()
+
+        common_dtype = np.result_type(
+            source_values.dtype,
+            target_values.dtype,
+        )
+
+        if np.issubdtype(common_dtype, np.floating):
+            max_exact_integer = 1 << (np.finfo(common_dtype).nmant + 1)
+
+            for values in (source_values, target_values):
+                if np.issubdtype(values.dtype, np.signedinteger):
+                    unsafe = (
+                        np.any(values > max_exact_integer)
+                        or np.any(values < -max_exact_integer)
+                    )
+                elif np.issubdtype(values.dtype, np.unsignedinteger):
+                    unsafe = np.any(values > max_exact_integer)
+                else:
+                    unsafe = False
+
+                if unsafe:
+                    raise ValueError(
+                        f"{column}: integer values exceed the exact "
+                        f"representation range of {common_dtype}; "
+                        "refusing potentially lossy overlap matching."
+                    )
+
+        source_df[column] = source_df[column].astype(common_dtype)
+        target_df[column] = target_df[column].astype(common_dtype)
+
+    # A distinct target vector is sufficient: every matching source
+    # occurrence must be removed, not just one occurrence per vector.
+    target_vectors = target_df.loc[:, features].drop_duplicates().copy()
+    target_vectors["_overlap_marker"] = True
+
+    source_keys = source_df.loc[:, features].copy()
+    source_keys["_source_position"] = np.arange(len(source_keys))
+
+    matched = source_keys.merge(
+        target_vectors,
+        on=features,
+        how="left",
+        sort=False,
+        validate="many_to_one",
+    )
+
+    matched = matched.sort_values("_source_position")
+    overlap_mask = (
+        matched["_overlap_marker"]
+        .fillna(False)
+        .to_numpy(dtype=bool)
+    )
+
+    if len(overlap_mask) != len(source_df):
+        raise RuntimeError(
+            "Overlap matching changed the number of source rows."
+        )
+
+    removed_overlap_count = int(overlap_mask.sum())
+    source_df = source_df.iloc[~overlap_mask].copy()
+
+    def sample_classes(df, path):
+        groups = []
+        for class_value in (0, 1):
+            group = df.loc[df["target"].eq(class_value)]
+            if group.empty:
+                raise ValueError(
+                    f"{path.name}: class {class_value} has no rows "
+                    "after source-target overlap filtering."
+                )
+
+            groups.append(
+                group.sample(
+                    n=min(len(group), SAMPLE_PER_CLASS),
+                    random_state=random_state,
+                )
+            )
+
+        return pd.concat(groups, ignore_index=True)
+
+    source_sampled = sample_classes(source_df, source_path)
+    target_sampled = sample_classes(target_df, target_path)
+
+    X_source = source_sampled.loc[:, features].replace(
+        [np.inf, -np.inf], np.nan
+    )
+    X_target = target_sampled.loc[:, features].replace(
+        [np.inf, -np.inf], np.nan
+    )
+
+    X_source_engineered = add_engineered_features(X_source)
+    X_target_engineered = add_engineered_features(X_target)
+
+    y_source = source_sampled["target"].to_numpy()
+    y_target = target_sampled["target"].to_numpy()
+
+    return (
+        X_source,
+        X_source_engineered,
+        y_source,
+        X_target,
+        X_target_engineered,
+        y_target,
+        removed_overlap_count,
+    )
 
 def load_scenario(path):
     df = pd.read_parquet(path)

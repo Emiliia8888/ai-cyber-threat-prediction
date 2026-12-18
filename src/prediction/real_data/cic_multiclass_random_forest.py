@@ -1,3 +1,4 @@
+
 import pandas as pd
 
 from src.prediction.real_data.cic_model_persistence import (
@@ -5,16 +6,19 @@ from src.prediction.real_data.cic_model_persistence import (
 )
 
 from sklearn.ensemble import RandomForestClassifier
+
 from sklearn.metrics import (
     accuracy_score,
     classification_report,
     f1_score,
 )
+
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
 
 from src.prediction.real_data.cic_clean_scenario_split import load_files
 from src.prediction.real_data.cic_feature_engineering import add_cic_features
+
 from src.prediction.real_data.cic_preprocessing import (
     build_preprocessor,
     clean_invalid_values,
@@ -55,13 +59,13 @@ def main():
 
     print(f"Initial dataset size: {len(df)}")
 
-    # Remove exact duplicates.
+    # Normalize labels before removing exact duplicates.
+    df = normalize_labels(df)
+
+    # Remove exact duplicates after label normalization.
     df = df.drop_duplicates().copy()
 
     print(f"After duplicate removal: {len(df)}")
-
-    # Normalize whitespace in labels.
-    df = normalize_labels(df)
 
     # Remove classes with fewer than 100 samples.
     class_counts = df["Label"].value_counts()
@@ -88,10 +92,7 @@ def main():
     )
 
     print("\nClass distribution:")
-
-    print(
-        df["Label"].value_counts()
-    )
+    print(df["Label"].value_counts())
 
     # Clean invalid numeric values.
     df = clean_invalid_values(df)
@@ -104,48 +105,30 @@ def main():
     X = df.drop(columns=["Label"])
     y = df["Label"]
 
-    print(
-        f"\nFeature count: {X.shape[1]}"
-    )
+    print(f"\nFeature count: {X.shape[1]}")
 
     # Stratified split.
-    X_train, X_test, y_train, y_test = (
-        train_test_split(
-            X,
-            y,
-            test_size=0.20,
-            random_state=42,
-            stratify=y,
-        )
+    X_train, X_test, y_train, y_test = train_test_split(
+        X,
+        y,
+        test_size=0.20,
+        random_state=42,
+        stratify=y,
     )
 
-    print(
-        f"\nTrain size: {len(X_train)}"
-    )
-
-    print(
-        f"Test size:  {len(X_test)}"
-    )
+    print(f"\nTrain size: {len(X_train)}")
+    print(f"Test size:  {len(X_test)}")
 
     # Encode target classes.
     encoder = LabelEncoder()
 
-    y_train_encoded = encoder.fit_transform(
-        y_train
-    )
-
-    y_test_encoded = encoder.transform(
-        y_test
-    )
+    y_train_encoded = encoder.fit_transform(y_train)
+    y_test_encoded = encoder.transform(y_test)
 
     print("\nClasses:")
 
-    for index, class_name in enumerate(
-        encoder.classes_
-    ):
-        print(
-            f"{index}: {class_name}"
-        )
+    for index, class_name in enumerate(encoder.classes_):
+        print(f"{index}: {class_name}")
 
     # Preprocessing.
     print("\nPreprocessing data...")
@@ -155,23 +138,11 @@ def main():
         scale_numeric=True,
     )
 
-    X_train_processed = (
-        preprocessor.fit_transform(X_train)
-    )
+    X_train_processed = preprocessor.fit_transform(X_train)
+    X_test_processed = preprocessor.transform(X_test)
 
-    X_test_processed = (
-        preprocessor.transform(X_test)
-    )
-
-    print(
-        "Processed train shape: "
-        f"{X_train_processed.shape}"
-    )
-
-    print(
-        "Processed test shape: "
-        f"{X_test_processed.shape}"
-    )
+    print(f"Processed train shape: {X_train_processed.shape}")
+    print(f"Processed test shape: {X_test_processed.shape}")
 
     # Model.
     print("Training Random Forest...")
@@ -188,19 +159,16 @@ def main():
         X_train_processed,
         y_train_encoded,
     )
+
     model_path = save_cic_model(
         model=model,
         preprocessor=preprocessor,
         encoder=encoder,
     )
 
-    print(
-        f"\nCIC model saved to: {model_path}"
-    )
+    print(f"\nCIC model saved to: {model_path}")
 
-    predictions = model.predict(
-        X_test_processed
-    )
+    predictions = model.predict(X_test_processed)
 
     # Metrics.
     accuracy = accuracy_score(
@@ -223,26 +191,14 @@ def main():
     )
 
     print("\n" + "=" * 80)
-    print(
-        "CIC-IDS2017 MULTICLASS RANDOM FOREST BENCHMARK"
-    )
+    print("CIC-IDS2017 MULTICLASS RANDOM FOREST BENCHMARK")
     print("=" * 80)
 
-    print(
-        f"\nAccuracy:    {accuracy:.4f}"
-    )
+    print(f"\nAccuracy:    {accuracy:.4f}")
+    print(f"Macro F1:    {macro_f1:.4f}")
+    print(f"Weighted F1: {weighted_f1:.4f}")
 
-    print(
-        f"Macro F1:    {macro_f1:.4f}"
-    )
-
-    print(
-        f"Weighted F1: {weighted_f1:.4f}"
-    )
-
-    print(
-        "\nClassification report:"
-    )
+    print("\nClassification report:")
 
     print(
         classification_report(

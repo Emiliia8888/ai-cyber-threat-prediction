@@ -62,7 +62,43 @@ This experiment was treated separately from cross-dataset evaluation.
 
 The purpose was to understand the difference between performance within one dataset and performance when transferring a model between datasets.
 
-#### 3.3 ECE Feature Ablation
+#### 3.3 CIC-IDS2018 Botnet-Friday Feature Ablation
+
+A separate XGBoost feature-ablation experiment was conducted on CIC-IDS2018 Botnet-Friday data.
+
+The dataset was filtered to `Benign` and `Bot` samples. The first 231,476 filtered rows were selected.
+
+- Training block: 192,896 rows
+- Test block: 38,580 rows
+- Classification threshold: 0.5
+- Four feature configurations were evaluated using identical train/test indices.
+- `scale_pos_weight` was calculated using training labels only.
+
+The following configurations were compared:
+
+| Configuration | Removed features |
+|---|---|
+| Baseline | None |
+| without_RST | RST Flag Count |
+| without_RST_ECE | RST Flag Count, ECE Flag Count |
+| without_top3 | RST Flag Count, ECE Flag Count, Bwd Packets/s |
+
+**Results:**
+
+| Configuration | False Positives | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|
+| Baseline | 26 | 0.9981 | 0.9998 | 0.9989 |
+| without_RST | 257 | 0.9814 | 0.9998 | 0.9905 |
+| without_RST_ECE | 989 | 0.9321 | 0.9998 | 0.9648 |
+| without_top3 | 28 | 0.9979 | 0.9998 | 0.9989 |
+
+Removing RST Flag Count substantially increased false positives. Removing both RST Flag Count and ECE Flag Count produced a larger increase. Interestingly, removing Bwd Packets/s as well brought false positives close to the baseline level.
+
+These results suggest interactions between features in the trained model. They do not establish independent causal effects.
+
+**Validation limitation:** The split follows the original row order after filtering. The original dataset contains substantial class-distribution changes across row blocks. No timestamp column was identified, so this experiment is described as an ordered/contiguous-block holdout, not temporal validation. Its results should not be interpreted as evidence of generalization to unseen network environments.
+
+#### 3.4 ECE Feature Ablation
 
 A controlled experiment evaluated the influence of ECE Flag Count using five random seeds:
 

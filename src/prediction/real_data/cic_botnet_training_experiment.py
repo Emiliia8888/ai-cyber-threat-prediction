@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import numpy as np
+import joblib
 import pandas as pd
 from xgboost import XGBClassifier
 from sklearn.compose import ColumnTransformer
@@ -164,6 +165,24 @@ def main():
 
     print("\nTraining experimental model...", flush=True)
     model.fit(X_train, y_train)
+
+    # Save the binary model and its fitted preprocessing pipeline.
+    model_dir = Path("models")
+    model_dir.mkdir(parents=True, exist_ok=True)
+    artifact_path = model_dir / "cic_botnet_binary_experiment.joblib"
+    joblib.dump(
+        {
+            "model": model,
+            "preprocessor": prep,
+            "feature_columns": X_train_df.columns.tolist(),
+            "threshold": 0.5,
+            "positive_class": "Attack",
+            "negative_class": "Benign",
+            "seed": SEED,
+        },
+        artifact_path,
+    )
+    print(f"Saved binary model artifact: {artifact_path}", flush=True)
     probabilities = model.predict_proba(X_test)[:, 1]
 
     REPORT_DIR.mkdir(parents=True, exist_ok=True)

@@ -64,6 +64,18 @@ The block-validation results use contiguous row blocks. They are not equivalent 
 
 - `cic2018_botnet_feature_ablation/summary.csv`
 
+The Botnet-Friday feature-ablation experiment compares four XGBoost configurations on CIC-IDS2018 data filtered to `Benign` and `Bot` samples.
+
+- The first 231,476 filtered rows were used.
+- Training block: 192,896 rows.
+- Test block: 38,580 rows.
+- Classification threshold: 0.5.
+- All four configurations used identical train/test indices.
+
+Removing RST Flag Count increased false positives from 26 to 257. Removing both RST Flag Count and ECE Flag Count increased false positives to 989. Removing Bwd Packets/s as well brought the count back to 28.
+
+The split follows the original row order and is not verified temporal validation because no timestamp column was identified.
+
 These experiments provide additional context but do not establish generalization to unseen network environments.
 
 ## 4. Multiclass CIC-IDS2017 Experiments

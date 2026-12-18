@@ -33,8 +33,10 @@ SUMMARY_FILE = OUTPUT_DIR / "tcp_sampling_stability_summary.csv"
 # LOAD AND SAMPLE TCP DATA
 # ============================================================
 
-def load_tcp_sample(path, sample_seed):
+def load_tcp_sample(path, sample_seed, return_row_ids=False):
     df = pd.read_parquet(path)
+    # Preserve original Parquet row indices before filtering.
+    df["_original_row_id"] = df.index
 
     labels = df["Label"].astype(str).str.strip().str.lower()
 
@@ -54,6 +56,7 @@ def load_tcp_sample(path, sample_seed):
     excluded = set(EXCLUDED_COLUMNS) | {
         "target",
         "Label",
+        "_original_row_id",
     }
 
     numeric_columns = [
@@ -99,6 +102,10 @@ def load_tcp_sample(path, sample_seed):
             f"Expected 76 TCP features, found {len(X.columns)}. "
             "Check EXCLUDED_COLUMNS and feature selection."
         )
+
+    if return_row_ids:
+        row_ids = sampled["_original_row_id"].to_numpy()
+        return X, y, row_ids
 
     return X, y
 
@@ -207,6 +214,19 @@ def evaluate_direction(
         y_source,
         X_target,
     )
+    if set(np.unique(y_source)) != {0, 1}:
+        raise ValueError(
+            f"Source must contain both classes after overlap removal: "
+            f"{source_name} -> {target_name}; "
+            f"classes={np.unique(y_source).tolist()}"
+        )
+
+    if set(np.unique(y_target)) != {0, 1}:
+        raise ValueError(
+            f"Target must contain both classes: "
+            f"{source_name} -> {target_name}; "
+            f"classes={np.unique(y_target).tolist()}"
+        )
 
     groups = get_feature_groups(X_source.columns)
 
@@ -253,6 +273,15 @@ def evaluate_direction(
 
 def main():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    existing_outputs = [
+        output for output in (DETAILS_FILE, SUMMARY_FILE)
+        if output.exists()
+    ]
+    if existing_outputs:
+        raise FileExistsError(
+            "Refusing to overwrite existing output files: "
+            + ", ".join(str(output) for output in existing_outputs)
+        )
 
     all_results = []
 
@@ -332,7 +361,7 @@ def main():
         all_results.append(reverse)
 
     details = pd.DataFrame(all_results)
-    details.to_csv(DETAILS_FILE, index=False)
+    details.to_csv(DETAILS_FILE, index=False, mode="x")
 
     metric_columns = [
         "roc_auc_baseline",
@@ -356,7 +385,7 @@ def main():
         for column in summary.columns
     ]
 
-    summary.to_csv(SUMMARY_FILE, index=False)
+    summary.to_csv(SUMMARY_FILE, index=False, mode="x")
 
     print("\n" + "=" * 100)
     print("SAMPLING STABILITY SUMMARY")

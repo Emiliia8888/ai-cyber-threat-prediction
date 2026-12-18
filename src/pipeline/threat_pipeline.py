@@ -42,6 +42,11 @@ class ThreatPipeline:
         """
         domain_events = self.event_source.load(file_path)
 
+        if not domain_events:
+            raise ValueError(
+                "Cannot analyze an empty event stream."
+            )
+
         raw_events = self._domain_events_to_raw(
             domain_events
         )
@@ -54,19 +59,8 @@ class ThreatPipeline:
             domain_events
         )
 
-        prediction, confidence = self.prediction_engine.predict(
-            features
-        )
-
-        risk = self.risk_engine.assess(
+        return self._analyze(
             processed_events,
-            prediction,
-        )
-
-        return self._build_result(
-            prediction,
-            confidence,
-            risk,
             features,
         )
 
@@ -78,6 +72,11 @@ class ThreatPipeline:
         Backward-compatible execution path for already
         loaded legacy event dictionaries.
         """
+        if not events:
+            raise ValueError(
+                "Cannot analyze an empty event stream."
+            )
+
         processed_events = self.preprocessing.preprocess(
             events
         )
@@ -87,10 +86,24 @@ class ThreatPipeline:
             for event in processed_events
         ]
 
-        features = self.feature_engine.extract(
-            processed_events
+        features = self.feature_engine.extract_from_domain_events(
+            domain_events
         )
 
+        return self._analyze(
+            processed_events,
+            features,
+        )
+
+    def _analyze(
+        self,
+        processed_events: list[dict[str, Any]],
+        features: dict[str, Any],
+    ) -> AnalysisResult:
+        """
+        Perform prediction, risk assessment,
+        and result construction.
+        """
         prediction, confidence = self.prediction_engine.predict(
             features
         )
