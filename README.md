@@ -133,7 +133,13 @@ ai-cyber-threat-prediction/
 │   ├── test_threat_pipeline.py
 │   └── ...
 │
+├── docker-compose.yml
+├── docs/
+├── PROJECT_CASE_STUDY.md
+├── pytest.ini
+├── reports/
 ├── requirements.txt
+├── requirements-ml.txt
 ├── README.md
 └── .gitignore
 ```
@@ -603,6 +609,22 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
+For additional machine learning research scripts, install the optional ML dependencies:
+
+```bash
+pip install -r requirements-ml.txt
+```
+
+### PostgreSQL for Integration Tests
+
+Start the PostgreSQL 17 service using Docker Compose:
+
+```bash
+docker compose up -d postgres
+```
+
+The service uses port `5433` on the host and the `cyber_threats` database. The database schema is initialized from `src/infrastructure/persistence/sql`.
+
 Run the default analysis:
 
 ```bash
@@ -676,7 +698,7 @@ python -m pytest
 Current result:
 
 ```text
-173 passed, 1 warning
+Latest local result: 173 passed, 73 warnings.
 ```
 
 The tests cover:
@@ -702,7 +724,13 @@ The tests cover:
 * configuration
 * model evaluation
 
-The current warning originates from an external Starlette/AnyIO deprecation and does not cause test failures.
+The test suite passes successfully. Warnings include third-party
+deprecation notices and scikit-learn model-version compatibility warnings.
+Some saved models were created with scikit-learn 1.9.0 and are loaded
+with version 1.9.1.
+
+PostgreSQL integration tests require the PostgreSQL service to be running.
+Start it locally with `docker compose up -d postgres`.
 
 ## Example
 
@@ -764,7 +792,9 @@ The workflow is located at:
 .github/workflows/tests.yml
 ```
 
-CI verifies that the automated test suite continues to pass after changes.
+The workflow runs on pushes and pull requests targeting the `main` branch. It uses Python 3.12, starts a PostgreSQL 17 service, installs the base dependencies, initializes the database schema, and runs the complete pytest suite.
+
+The latest GitHub Actions workflow run completed successfully.
 
 ## Current Status
 
